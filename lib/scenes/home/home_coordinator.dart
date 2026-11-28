@@ -5,12 +5,14 @@ class HomeCoordinator {
   final BuildContext context;
   final void Function(Pet pet)? onOpenPetDetail;
   final VoidCallback? onAddPet;
+  final VoidCallback? onOpenTutorProfile;
   final VoidCallback? onLogout;
 
   const HomeCoordinator({
     required this.context,
     this.onOpenPetDetail,
     this.onAddPet,
+    this.onOpenTutorProfile,
     this.onLogout,
   });
 
@@ -23,6 +25,12 @@ class HomeCoordinator {
   void openAddPet() {
     if (onAddPet != null) {
       onAddPet!();
+    }
+  }
+
+  void openTutorProfile() {
+    if (onOpenTutorProfile != null) {
+      onOpenTutorProfile!();
     }
   }
 

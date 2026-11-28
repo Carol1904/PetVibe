@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../models/pet.dart';
 
@@ -14,6 +15,12 @@ class NewPetViewModel extends ChangeNotifier {
   String _selectedPhoto = 'assets/images/zeus.jpg';
   String get selectedPhoto => _selectedPhoto;
 
+  Uint8List? _selectedPhotoBytes;
+  Uint8List? get selectedPhotoBytes => _selectedPhotoBytes;
+
+  String? _uploadedPhotoLabel;
+  String? get uploadedPhotoLabel => _uploadedPhotoLabel;
+
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
@@ -24,6 +31,18 @@ class NewPetViewModel extends ChangeNotifier {
 
   void setSelectedPhoto(String photoPath) {
     _selectedPhoto = photoPath;
+    _selectedPhotoBytes = null;
+    _uploadedPhotoLabel = null;
+    notifyListeners();
+  }
+
+  void setUploadedPhoto({
+    required Uint8List bytes,
+    required String label,
+  }) {
+    _selectedPhotoBytes = bytes;
+    _uploadedPhotoLabel = label;
+    _selectedPhoto = 'uploaded://$label';
     notifyListeners();
   }
 
@@ -55,6 +74,7 @@ class NewPetViewModel extends ChangeNotifier {
       age: age,
       weight: weight,
       photoUrl: _selectedPhoto,
+      photoBytes: _selectedPhotoBytes,
       symptomsHistory: symptomsList,
       exams: const [],
     );

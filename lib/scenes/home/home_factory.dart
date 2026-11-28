@@ -9,6 +9,7 @@ class HomeFactory {
     required HomeViewModel viewModel,
     void Function(Pet pet)? onOpenPetDetail,
     VoidCallback? onAddPet,
+    VoidCallback? onOpenTutorProfile,
     VoidCallback? onLogout,
   }) {
     return Builder(
@@ -17,6 +18,7 @@ class HomeFactory {
           context: context,
           onOpenPetDetail: onOpenPetDetail,
           onAddPet: onAddPet,
+          onOpenTutorProfile: onOpenTutorProfile,
           onLogout: onLogout,
         );
         return HomeView(

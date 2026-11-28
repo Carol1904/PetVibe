@@ -22,6 +22,10 @@ class PetDetailView extends StatefulWidget {
 }
 
 class _PetDetailViewState extends State<PetDetailView> {
+  Pet? _editedPetOverride;
+
+  Pet get _currentPet => _editedPetOverride ?? widget.viewModel.pet;
+
   @override
   void initState() {
     super.initState();
@@ -44,7 +48,164 @@ class _PetDetailViewState extends State<PetDetailView> {
     final exam = await widget.onRequestAddExam();
     if (exam != null) {
       widget.viewModel.addExam(exam);
+      if (_editedPetOverride != null) {
+        setState(() {
+          _editedPetOverride = _editedPetOverride!.copyWith(
+            exams: <ExamRecord>[exam, ..._editedPetOverride!.exams],
+          );
+        });
+      }
     }
+  }
+
+  Future<void> _showEditPetDialog() async {
+    final basePet = _currentPet;
+    final nameController = TextEditingController(text: basePet.name);
+    final speciesController = TextEditingController(text: basePet.species);
+    final breedController = TextEditingController(text: basePet.breed);
+    final ageController = TextEditingController(text: basePet.age);
+    final weightController = TextEditingController(text: basePet.weight);
+    String selectedPhoto = basePet.photoUrl;
+
+    const presetPhotos = <String>[
+      'assets/images/pet_dog.jpg',
+      'assets/images/pet_cat.jpg',
+    ];
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text(
+                'Editar Dados do Pet',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Foto de identificação',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: presetPhotos.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final photoPath = entry.value;
+                        final isSelected = selectedPhoto == photoPath;
+                        return ChoiceChip(
+                          label: Text('Foto ${idx + 1}'),
+                          selected: isSelected,
+                          onSelected: (_) {
+                            setDialogState(() {
+                              selectedPhoto = photoPath;
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: nameController,
+                      decoration: const InputDecoration(labelText: 'Nome do pet'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: speciesController,
+                      decoration: const InputDecoration(labelText: 'Espécie'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: breedController,
+                      decoration: const InputDecoration(labelText: 'Raça'),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: ageController,
+                            decoration: const InputDecoration(labelText: 'Idade'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: weightController,
+                            decoration: const InputDecoration(labelText: 'Peso'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: const Text('Salvar'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (saved == true && mounted) {
+      final newName = nameController.text.trim().isEmpty
+          ? basePet.name
+          : nameController.text.trim();
+      final newSpecies = speciesController.text.trim().isEmpty
+          ? basePet.species
+          : speciesController.text.trim();
+      final newBreed = breedController.text.trim().isEmpty
+          ? basePet.breed
+          : breedController.text.trim();
+      final newAge = ageController.text.trim().isEmpty
+          ? basePet.age
+          : ageController.text.trim();
+      final newWeight = weightController.text.trim().isEmpty
+          ? basePet.weight
+          : weightController.text.trim();
+
+      final updated = widget.viewModel.pet.copyWith(
+        name: newName,
+        species: newSpecies,
+        breed: newBreed,
+        age: newAge,
+        weight: newWeight,
+        photoUrl: selectedPhoto,
+      );
+
+      setState(() {
+        _editedPetOverride = updated;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Dados do pet atualizados!')),
+      );
+    }
+
+    nameController.dispose();
+    speciesController.dispose();
+    breedController.dispose();
+    ageController.dispose();
+    weightController.dispose();
   }
 
   Widget _buildHeaderPhoto(Pet pet) {
@@ -67,9 +228,73 @@ class _PetDetailViewState extends State<PetDetailView> {
                 width: 96,
                 height: 96,
                 color: AppColors.softBackground,
-                child: const Icon(Icons.pets, color: AppColors.primaryPurple, size: 38),
+                child: const Icon(
+                  Icons.pets,
+                  color: AppColors.primaryPurple,
+                  size: 38,
+                ),
               ),
             ),
+    );
+  }
+
+  Widget _buildExamSearchBar(int totalExams, int visibleExams) {
+    final hasQuery = widget.viewModel.searchQuery.trim().isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: widget.viewModel.searchController,
+          onChanged: widget.viewModel.updateSearchQuery,
+          decoration: InputDecoration(
+            hintText: 'Buscar exame por título, veterinário, clínica ou data...',
+            prefixIcon: const Icon(
+              Icons.search,
+              color: AppColors.primaryPurple,
+            ),
+            suffixIcon: hasQuery
+                ? IconButton(
+                    tooltip: 'Limpar busca',
+                    icon: const Icon(Icons.clear, color: AppColors.textMuted),
+                    onPressed: widget.viewModel.clearSearch,
+                  )
+                : null,
+            filled: true,
+            fillColor: AppColors.cardWhite,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.borderLight),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.borderLight),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(
+                color: AppColors.primaryPurple,
+                width: 1.5,
+              ),
+            ),
+          ),
+        ),
+        if (hasQuery) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Exibindo $visibleExams de $totalExams exame(s)',
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -87,7 +312,11 @@ class _PetDetailViewState extends State<PetDetailView> {
         children: [
           Row(
             children: [
-              const Icon(Icons.assignment_turned_in, color: AppColors.primaryPurple, size: 20),
+              const Icon(
+                Icons.assignment_turned_in,
+                color: AppColors.primaryPurple,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -125,7 +354,11 @@ class _PetDetailViewState extends State<PetDetailView> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.attach_file, size: 15, color: AppColors.primaryPurple),
+                const Icon(
+                  Icons.attach_file,
+                  size: 15,
+                  color: AppColors.primaryPurple,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   exam.fileName,
@@ -175,7 +408,10 @@ class _PetDetailViewState extends State<PetDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    final pet = widget.viewModel.pet;
+    final pet = _currentPet;
+    final allExams = widget.viewModel.pet.exams;
+    final visibleExams = widget.viewModel.filteredExams;
+    final hasQuery = widget.viewModel.searchQuery.trim().isNotEmpty;
 
     return PopScope(
       canPop: false,
@@ -198,13 +434,23 @@ class _PetDetailViewState extends State<PetDetailView> {
             'Prontuário • ${pet.name}',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
+          actions: [
+            IconButton(
+              tooltip: 'Editar Pet',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _showEditPetDialog,
+            ),
+          ],
         ),
         floatingActionButton: FloatingActionButton.extended(
           backgroundColor: AppColors.primaryPurple,
           foregroundColor: AppColors.cardWhite,
           onPressed: _handleAddExam,
           icon: const Icon(Icons.upload_file),
-          label: const Text('Anexar Exame', style: TextStyle(fontWeight: FontWeight.bold)),
+          label: const Text(
+            'Anexar Exame',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
@@ -237,7 +483,10 @@ class _PetDetailViewState extends State<PetDetailView> {
                           const SizedBox(height: 4),
                           Text(
                             '${pet.species} • ${pet.breed}',
-                            style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.textMuted,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -282,14 +531,21 @@ class _PetDetailViewState extends State<PetDetailView> {
                               hintText: 'Registrar consulta, sintoma ou data...',
                               filled: true,
                               fillColor: AppColors.softBackground,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: AppColors.borderLight),
+                                borderSide: const BorderSide(
+                                  color: AppColors.borderLight,
+                                ),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: AppColors.borderLight),
+                                borderSide: const BorderSide(
+                                  color: AppColors.borderLight,
+                                ),
                               ),
                             ),
                           ),
@@ -311,7 +567,10 @@ class _PetDetailViewState extends State<PetDetailView> {
                         alignment: Alignment.centerLeft,
                         child: Text(
                           'Nenhum registro de consulta ou sintoma adicionado.',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 13,
+                          ),
                         ),
                       )
                     else
@@ -323,13 +582,20 @@ class _PetDetailViewState extends State<PetDetailView> {
                             children: [
                               const Padding(
                                 padding: EdgeInsets.only(top: 5),
-                                child: Icon(Icons.circle, size: 7, color: AppColors.mediumPurple),
+                                child: Icon(
+                                  Icons.circle,
+                                  size: 7,
+                                  color: AppColors.mediumPurple,
+                                ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   item,
-                                  style: const TextStyle(fontSize: 13, color: AppColors.textDark),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textDark,
+                                  ),
                                 ),
                               ),
                             ],
@@ -341,7 +607,7 @@ class _PetDetailViewState extends State<PetDetailView> {
               ),
               const SizedBox(height: 20),
               Text(
-                'Exames Anexados (${pet.exams.length})',
+                'Exames Anexados (${allExams.length})',
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -349,7 +615,11 @@ class _PetDetailViewState extends State<PetDetailView> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (pet.exams.isEmpty)
+              if (allExams.isNotEmpty) ...[
+                _buildExamSearchBar(allExams.length, visibleExams.length),
+                const SizedBox(height: 12),
+              ],
+              if (allExams.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -363,8 +633,34 @@ class _PetDetailViewState extends State<PetDetailView> {
                     style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                   ),
                 )
+              else if (visibleExams.isEmpty && hasQuery)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardWhite,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.borderLight),
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Nenhum exame encontrado para essa busca.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: widget.viewModel.clearSearch,
+                        child: const Text('Limpar filtro'),
+                      ),
+                    ],
+                  ),
+                )
               else
-                ...pet.exams.map(_buildExamCard),
+                ...visibleExams.map(_buildExamCard),
             ],
           ),
         ),

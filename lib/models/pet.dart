@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'exam_record.dart';
 
 class Pet {
@@ -8,6 +9,7 @@ class Pet {
   final String age;
   final String weight;
   final String photoUrl;
+  final Uint8List? photoBytes;
   final List<String> symptomsHistory;
   final List<ExamRecord> exams;
 
@@ -19,6 +21,7 @@ class Pet {
     required this.age,
     required this.weight,
     required this.photoUrl,
+    this.photoBytes,
     this.symptomsHistory = const [],
     this.exams = const [],
   });
@@ -31,6 +34,7 @@ class Pet {
     String? age,
     String? weight,
     String? photoUrl,
+    Uint8List? photoBytes,
     List<String>? symptomsHistory,
     List<ExamRecord>? exams,
   }) {
@@ -42,6 +46,7 @@ class Pet {
       age: age ?? this.age,
       weight: weight ?? this.weight,
       photoUrl: photoUrl ?? this.photoUrl,
+      photoBytes: photoBytes ?? this.photoBytes,
       symptomsHistory: symptomsHistory ?? this.symptomsHistory,
       exams: exams ?? this.exams,
     );
